@@ -93,7 +93,7 @@ Animated artwork is rendered as retained geometry transformed by the compositor 
 
 ## Installation
 
-PULSAR 1.2 local packages are in `dist/`:
+Download the signed APKs from [GitHub Releases](https://github.com/PauPauMeowMeow/pulsar-player/releases). Every tag build publishes all four packages there with SHA-256 checksums. Locally built packages are in `dist/`:
 
 - `dist/Pulsar-arm64-v8a-optimized.apk` — recommended smaller optimized APK for modern ARM64 phones;
 - `dist/Pulsar-universal-optimized.apk` — optimized universal APK for other supported ABIs, including x86_64;

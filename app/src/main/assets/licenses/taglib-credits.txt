@@ -1,0 +1,9 @@
+﻿TagLib for Android (io.github.kyant0:taglib)
+Copyright (c) 2025 Kyant0
+Licensed under the Apache License, Version 2.0.
+Upstream: https://github.com/Kyant0/taglib
+
+TagLib Audio Meta-data Library
+Copyright (c) TagLib contributors
+Licensed under the GNU Lesser General Public License 2.1 or the Mozilla Public License 2.0.
+Upstream: https://taglib.org/

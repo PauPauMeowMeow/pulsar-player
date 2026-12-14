@@ -1,0 +1,56 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Android SDK components
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Test, lint and assemble universal builds
+        run: bash gradlew testDebugUnitTest lintDebug assembleDebug assembleOptimized --console=plain --no-daemon
+
+      - name: Stage universal APKs
+        run: |
+          mkdir -p dist-ci
+          cp app/build/outputs/apk/debug/app-debug.apk dist-ci/Pulsar-universal-debug.apk
+          cp app/build/outputs/apk/optimized/app-optimized.apk dist-ci/Pulsar-universal-optimized.apk
+
+      - name: Assemble arm64 builds
+        run: bash gradlew assembleDebug assembleOptimized -PpulsarArm64=true --console=plain --no-daemon
+
+      - name: Stage arm64 APKs and checksums
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk dist-ci/Pulsar-arm64-v8a-debug.apk
+          cp app/build/outputs/apk/optimized/app-optimized.apk dist-ci/Pulsar-arm64-v8a-optimized.apk
+          cd dist-ci && sha256sum *.apk > SHA256SUMS.txt
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: pulsar-apks
+          path: dist-ci/
+          retention-days: 30

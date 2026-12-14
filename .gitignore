@@ -1,0 +1,31 @@
+﻿# Gradle and build output
+.gradle/
+build/
+*/build/
+.cxx/
+.externalNativeBuild/
+.kotlin/
+captures/
+output-metadata.json
+
+# Local machine configuration
+local.properties
+
+# IDE
+*.iml
+.idea/
+.vscode/
+
+# OS noise
+.DS_Store
+Thumbs.db
+
+# Locally built distributable APKs — CI publishes them as artifacts
+/dist/
+
+# Local emulator test media, not needed by contributors
+/test-fixtures/
+
+# Internal working notes, not part of the public repository
+/AGENTS.md
+/docs/*.md

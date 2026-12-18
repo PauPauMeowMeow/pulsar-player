@@ -313,6 +313,91 @@ class Library(private val app: PulsarApp) {
         mutableState.value = mutableState.value.copy(playlists = updated)
     }
 
+    fun reorderPlaylist(playlistId: String, orderedIds: List<String>) {
+        val updated = mutableState.value.playlists.map {
+            if (it.id == playlistId && reorderMatches(it.ids, orderedIds)) it.copy(ids = orderedIds) else it
+        }
+        savePlaylists(updated)
+        mutableState.value = mutableState.value.copy(playlists = updated)
+    }
+
+    suspend fun deleteTrackFile(track: Track, approved: Boolean = false): EditResult {
+        if (track.volume.isBlank()) return EditResult.Error(app.languages.string(R.string.delete_track_unsupported))
+        return deleteTrackById(track.id, approved)
+    }
+
+    suspend fun deleteTrackById(id: String, approved: Boolean = false): EditResult = withContext(Dispatchers.IO) {
+        val uri = Uri.parse(id)
+        withContext(Dispatchers.Main.immediate) {
+            app.player.beginEdit(id)
+        }
+        try {
+            var deleted = false
+            var outcome: EditResult? = null
+            try {
+                val rows = app.contentResolver.delete(uri, null, null)
+                deleted = rows > 0
+                if (!deleted) outcome = EditResult.Error(app.languages.string(R.string.file_not_found_or_forbidden))
+            } catch (e: android.app.RecoverableSecurityException) {
+                outcome = if (approved) EditResult.Error(app.languages.string(R.string.file_change_denied)) else deleteConsentFor(uri, e)
+            } catch (e: SecurityException) {
+                outcome = if (approved) EditResult.Error(app.languages.string(R.string.file_change_denied)) else deleteConsentFor(uri, null)
+            } catch (e: Exception) {
+                outcome = EditResult.Error(app.languages.string(R.string.delete_track_failed_reason, e.message ?: "I/O"))
+            }
+            if (!deleted && approved && outcome is EditResult.Error && !mediaRowExists(uri)) {
+                deleted = true
+                outcome = null
+            }
+            if (deleted) {
+                purgeTrackReferences(id)
+                withContext(Dispatchers.Main.immediate) {
+                    app.player.removeTrackEverywhere(id)
+                }
+                scanNow()
+                EditResult.Done
+            } else {
+                outcome ?: EditResult.Error(app.languages.string(R.string.file_not_found_or_forbidden))
+            }
+        } finally {
+            withContext(NonCancellable + Dispatchers.Main.immediate) {
+                app.player.endEdit(id)
+            }
+        }
+    }
+
+    private fun mediaRowExists(uri: Uri): Boolean = try {
+        app.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns._ID), null, null, null)?.use { it.moveToFirst() } == true
+    } catch (_: Exception) {
+        true
+    }
+
+    private fun purgeTrackReferences(id: String) {
+        synchronized(prefs) {
+            val favorites = loadFavorites().filterNot { it == id }.toSet()
+            saveFavorites(favorites)
+            val playlists = loadPlaylists().map { it.copy(ids = it.ids.filterNot { entry -> entry == id }) }
+            savePlaylists(playlists)
+            saveArtistOverrides(loadArtistOverrides().filterKeys { it != id })
+            saveArtistTagArtists(loadArtistTagArtists().filterKeys { it != id })
+            saveImportedIds(loadImportedIds().filterNot { it == id }.toSet())
+            mutableState.value = mutableState.value.copy(favorites = favorites, playlists = playlists)
+        }
+    }
+
+    private fun deleteConsentFor(uri: Uri, recoverable: android.app.RecoverableSecurityException?): EditResult {
+        if (Build.VERSION.SDK_INT >= 30) {
+            return try {
+                val pending = MediaStore.createDeleteRequest(app.contentResolver, listOf(uri))
+                EditResult.Consent(pending.intentSender)
+            } catch (_: Exception) {
+                EditResult.Error(app.languages.string(R.string.consent_request_failed))
+            }
+        }
+        val sender = recoverable?.userAction?.actionIntent?.intentSender
+        return if (sender != null) EditResult.Consent(sender) else EditResult.Error(app.languages.string(R.string.consent_required))
+    }
+
     fun reducedMotion(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_REDUCED, enabled).apply()
         mutableState.value = mutableState.value.copy(reducedMotion = enabled)

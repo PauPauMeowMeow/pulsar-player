@@ -83,6 +83,7 @@ class Deck(private val app: PulsarApp) {
     fun sleep(minutes: Int) = withService { sleepTimer(minutes) }
     fun select(index: Int) = withService(true) { selectTrack(index) }
     fun remove(index: Int) = withService { removeTrack(index) }
+    fun removeTrackEverywhere(id: String) = withService { removeTrackInstances(id) }
     fun enqueue(track: Track, next: Boolean = false) = withService { enqueueTrack(track, next) }
     fun beginEdit(id: String) {
         editingId = id

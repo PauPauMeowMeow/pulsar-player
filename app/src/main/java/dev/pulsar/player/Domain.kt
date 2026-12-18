@@ -174,6 +174,17 @@ fun normalizedUniquePlaylistName(name: String, playlists: List<Playlist>, ignore
 fun membershipToggled(ids: List<String>, trackId: String, include: Boolean): List<String> =
     if (include) if (trackId in ids) ids else ids + trackId else ids.filterNot { it == trackId }
 
+fun <T> reorderMoved(items: List<T>, from: Int, to: Int): List<T> {
+    if (from == to || from !in items.indices || to !in items.indices) return items
+    val result = items.toMutableList()
+    val item = result.removeAt(from)
+    result.add(to, item)
+    return result
+}
+
+fun reorderMatches(original: List<String>, reordered: List<String>): Boolean =
+    original.size == reordered.size && original.toSet() == reordered.toSet()
+
 object QueueRules {
     fun autoAdvance(size: Int, index: Int, loop: Loop): Int? = when {
         size <= 0 -> null

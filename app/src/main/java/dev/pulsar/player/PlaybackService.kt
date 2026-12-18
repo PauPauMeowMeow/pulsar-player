@@ -134,6 +134,13 @@ class PlaybackService : Service() {
         fun sleepTimer(minutes: Int) = main { sleepInternal(minutes) }
         fun selectTrack(index: Int) = main { selectInternal(index) }
         fun removeTrack(index: Int) = main { removeInternal(index) }
+        fun removeTrackInstances(id: String) = main {
+            var position = mutableState.value.queue.size - 1
+            while (position >= 0) {
+                if (mutableState.value.queue.getOrNull(position)?.id == id) removeInternal(position)
+                position--
+            }
+        }
         fun enqueueTrack(track: Track, next: Boolean) = main { enqueueInternal(track, next) }
         fun adoptRestored(now: Now, originalIds: List<String>) = main { adoptRestoredInternal(now, originalIds) }
         fun beginEdit(id: String) = main {

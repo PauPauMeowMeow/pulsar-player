@@ -228,4 +228,13 @@
         <item quantity="one">%1$d minuto</item>
         <item quantity="other">%1$d minutos</item>
     </plurals>
+    <string name="delete_track">Eliminar del dispositivo</string>
+    <string name="delete_track_title">¿Eliminar del dispositivo?</string>
+    <string name="delete_track_message">«%1$s» se eliminará permanentemente de este dispositivo. No se puede deshacer.</string>
+    <string name="delete_track_references">La pista también saldrá de la cola, favoritos y playlists.</string>
+    <string name="delete_track_confirm">Eliminar permanentemente</string>
+    <string name="delete_track_done">Pista eliminada del dispositivo</string>
+    <string name="delete_track_failed_reason">No se pudo eliminar el archivo: %1$s</string>
+    <string name="delete_track_unsupported">Solo se pueden eliminar archivos de audio indexados</string>
+    <string name="reorder_drag">Mantén pulsada una pista y arrastra para reordenar</string>
 </resources>

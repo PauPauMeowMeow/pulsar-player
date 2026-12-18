@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -78,6 +79,7 @@ fun TrackActionSheet(
     onRename: (Track) -> Unit,
     onArtist: (Track) -> Unit,
     onMove: (Track) -> Unit,
+    onDelete: (Track) -> Unit,
     onDetails: (Track) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
@@ -142,13 +144,18 @@ fun TrackActionSheet(
             onDismiss()
             onDetails(track)
         }
+        HorizontalDivider(color = Line, modifier = Modifier.padding(vertical = 6.dp))
+        ActionRow(Icons.Rounded.Delete, text(R.string.delete_track), enabled = track.volume.isNotBlank(), destructive = true) {
+            onDismiss()
+            onDelete(track)
+        }
         Spacer(Modifier.height(28.dp))
         }
     }
 }
 
 @Composable
-private fun ActionRow(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) {
+private fun ActionRow(icon: ImageVector, label: String, enabled: Boolean = true, destructive: Boolean = false, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -156,9 +163,14 @@ private fun ActionRow(icon: ImageVector, label: String, enabled: Boolean = true,
             .padding(horizontal = 22.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, null, tint = if (enabled) Peach else Muted.copy(alpha = 0.45f), modifier = Modifier.size(23.dp))
+        val tint = when {
+            !enabled -> Muted.copy(alpha = 0.45f)
+            destructive -> ErrorRed
+            else -> Peach
+        }
+        Icon(icon, null, tint = tint, modifier = Modifier.size(23.dp))
         Spacer(Modifier.width(14.dp))
-        Text(label, color = if (enabled) Ice else Muted.copy(alpha = 0.45f), fontSize = 16.sp)
+        Text(label, color = tint.copy(alpha = if (enabled) 1f else 0.45f), fontSize = 16.sp)
     }
 }
 
@@ -435,6 +447,31 @@ fun MoveDialog(app: PulsarApp, track: Track, onDismiss: () -> Unit, performEdit:
                 },
                 enabled = validation == null && !folder.equals(track.folder, ignoreCase = true)
             ) { Text(text(R.string.move), color = Coral) }
+        },
+        dismissButton = { TextButton(onDismiss) { Text(text(R.string.cancel)) } }
+    )
+}
+
+@Composable
+fun DeleteTrackDialog(track: Track, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Panel,
+        title = { Text(text(R.string.delete_track_title), fontFamily = Display) },
+        text = {
+            Column {
+                Text(text(R.string.delete_track_message, track.stem), color = Ice, fontSize = 14.5.sp)
+                Spacer(Modifier.height(9.dp))
+                Text(text(R.string.delete_track_references), color = Muted, fontSize = 13.sp)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                onDismiss()
+                onConfirm()
+            }) {
+                Text(text(R.string.delete_track_confirm), color = ErrorRed, fontWeight = FontWeight.Bold)
+            }
         },
         dismissButton = { TextButton(onDismiss) { Text(text(R.string.cancel)) } }
     )

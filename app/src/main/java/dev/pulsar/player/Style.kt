@@ -29,6 +29,7 @@ val Rose = Color(0xFFE9578B)
 val Gold = Color(0xFFFFC86B)
 val Mint = Color(0xFF8DE9C4)
 val Line = Color(0x33FFF0E5)
+val ErrorRed = Color(0xFFFF5252)
 
 @OptIn(ExperimentalTextApi::class)
 val Display = FontFamily(

@@ -228,4 +228,13 @@
         <item quantity="one">%1$d Minute</item>
         <item quantity="other">%1$d Minuten</item>
     </plurals>
+    <string name="delete_track">Vom Gerät löschen</string>
+    <string name="delete_track_title">Vom Gerät löschen?</string>
+    <string name="delete_track_message">„%1$s“ wird dauerhaft von diesem Gerät gelöscht. Das kann nicht rückgängig gemacht werden.</string>
+    <string name="delete_track_references">Der Titel wird auch aus Warteschlange, Favoriten und Playlists entfernt.</string>
+    <string name="delete_track_confirm">Endgültig löschen</string>
+    <string name="delete_track_done">Titel vom Gerät gelöscht</string>
+    <string name="delete_track_failed_reason">Datei konnte nicht gelöscht werden: %1$s</string>
+    <string name="delete_track_unsupported">Nur indizierte Audiodateien können gelöscht werden</string>
+    <string name="reorder_drag">Titel gedrückt halten und ziehen, um die Reihenfolge zu ändern</string>
 </resources>

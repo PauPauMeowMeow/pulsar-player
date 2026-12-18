@@ -171,6 +171,7 @@ private fun PulsarRootContent(app: PulsarApp, activity: ComponentActivity) {
     var artistError by remember { mutableStateOf<String?>(null) }
     var artistBusy by remember { mutableStateOf(false) }
     var moveTrack by remember { mutableStateOf<Track?>(null) }
+    var deleteTrack by remember { mutableStateOf<Track?>(null) }
     var detailsTrack by remember { mutableStateOf<Track?>(null) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var languageOpen by rememberSaveable { mutableStateOf(false) }
@@ -199,14 +200,22 @@ private fun PulsarRootContent(app: PulsarApp, activity: ComponentActivity) {
     val consentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         val pending = pendingEdit
         pendingEdit = null
-        if (pending == null || (pending.size != 3 && !(pending.size == 4 && pending[3] == "artist"))) return@rememberLauncherForActivityResult
+        if (pending == null || (pending.size != 3 && !(pending.size == 4 && (pending[3] == "artist" || pending[3] == "delete")))) return@rememberLauncherForActivityResult
         scope.launch {
             if (result.resultCode != Activity.RESULT_OK) {
-                if (pending.size == 4) {
+                if (pending.size == 4 && pending[3] == "artist") {
                     artistTrackId = null
                     artistError = null
                 }
                 snackbar.showSnackbar(app.languages.string(R.string.file_change_cancelled))
+                return@launch
+            }
+            if (pending.size == 4 && pending[3] == "delete") {
+                when (val result = app.library.deleteTrackById(pending[0], approved = true)) {
+                    EditResult.Done -> snackbar.showSnackbar(app.languages.string(R.string.delete_track_done))
+                    is EditResult.Error -> snackbar.showSnackbar(result.reason)
+                    is EditResult.Consent -> snackbar.showSnackbar(app.languages.string(R.string.consent_requested_again))
+                }
                 return@launch
             }
             val library = app.library.state.first { !it.loading }
@@ -231,14 +240,19 @@ private fun PulsarRootContent(app: PulsarApp, activity: ComponentActivity) {
             }
             when (edit) {
                 is EditResult.Error -> {
-                    if (pending.size == 4 && artistTrackId == pending[0]) artistError = edit.reason else snackbar.showSnackbar(edit.reason)
+                    if (pending.size == 4 && pending[3] == "artist" && artistTrackId == pending[0]) artistError = edit.reason else snackbar.showSnackbar(edit.reason)
                 }
                 EditResult.Done -> {
-                    if (pending.size == 4) {
+                    if (pending.size == 4 && pending[3] == "artist") {
                         artistTrackId = null
                         artistError = null
                     }
-                    snackbar.showSnackbar(app.languages.string(if (pending.size == 4) R.string.artist_written_file else R.string.file_updated))
+                    val message = when {
+                        pending.size == 4 && pending[3] == "delete" -> R.string.delete_track_done
+                        pending.size == 4 -> R.string.artist_written_file
+                        else -> R.string.file_updated
+                    }
+                    snackbar.showSnackbar(app.languages.string(message))
                 }
                 is EditResult.Consent -> snackbar.showSnackbar(app.languages.string(R.string.consent_requested_again))
             }
@@ -252,6 +266,26 @@ private fun PulsarRootContent(app: PulsarApp, activity: ComponentActivity) {
                 is EditResult.Error -> snackbar.showSnackbar(result.reason)
                 is EditResult.Consent -> {
                     pendingEdit = arrayListOf(track.id, newName, folder)
+                    try {
+                        consentLauncher.launch(IntentSenderRequest.Builder(result.sender).build())
+                    } catch (_: Exception) {
+                        pendingEdit = null
+                        snackbar.showSnackbar(app.languages.string(R.string.consent_dialog_failed))
+                    }
+                }
+            }
+        }
+    }
+
+    fun performDelete(track: Track) {
+        scope.launch {
+            when (val result = app.library.deleteTrackFile(track)) {
+                EditResult.Done -> snackbar.showSnackbar(app.languages.string(R.string.delete_track_done))
+                is EditResult.Error -> {
+                    snackbar.showSnackbar(result.reason)
+                }
+                is EditResult.Consent -> {
+                    pendingEdit = arrayListOf(track.id, "", "", "delete")
                     try {
                         consentLauncher.launch(IntentSenderRequest.Builder(result.sender).build())
                     } catch (_: Exception) {
@@ -439,7 +473,8 @@ private fun PulsarRootContent(app: PulsarApp, activity: ComponentActivity) {
                         artistError = null
                     },
                     onMove = { moveTrack = it },
-                    onDetails = { detailsTrack = it }
+                    onDetails = { detailsTrack = it },
+                    onDelete = { deleteTrack = it }
                 )
             }
             playlistTrack?.let { PlaylistPickerSheet(app, it) { playlistTrack = null } }
@@ -467,6 +502,14 @@ private fun PulsarRootContent(app: PulsarApp, activity: ComponentActivity) {
             }
             moveTrack?.let { MoveDialog(app, it, { moveTrack = null }) { track, name, folder -> performEdit(track, name, folder) } }
             detailsTrack?.let { TrackDetailsDialog(it) { detailsTrack = null } }
+            deleteTrack?.let { track ->
+                DeleteTrackDialog(
+                    track = track,
+                    onDismiss = { deleteTrack = null },
+                    onConfirm = { performDelete(track) }
+                )
+            }
+
             if (settingsOpen) {
                 SettingsSheet(
                     app = app,

@@ -232,4 +232,13 @@
         <item quantity="many">%1$d минут</item>
         <item quantity="other">%1$d минуты</item>
     </plurals>
+    <string name="delete_track">Удалить с устройства</string>
+    <string name="delete_track_title">Удалить с устройства?</string>
+    <string name="delete_track_message">«%1$s» будет навсегда удалён с этого устройства. Действие необратимо.</string>
+    <string name="delete_track_references">Трек также исчезнет из очереди, избранного и плейлистов.</string>
+    <string name="delete_track_confirm">Удалить навсегда</string>
+    <string name="delete_track_done">Трек удалён с устройства</string>
+    <string name="delete_track_failed_reason">Не удалось удалить файл: %1$s</string>
+    <string name="delete_track_unsupported">Удалять можно только проиндексированные аудиофайлы</string>
+    <string name="reorder_drag">Удерживайте трек и перетаскивайте для изменения порядка</string>
 </resources>

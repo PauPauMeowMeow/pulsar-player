@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Folder
@@ -57,17 +59,34 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import kotlinx.coroutines.withTimeoutOrNull
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.random.Random
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import android.view.HapticFeedbackConstants
 
 enum class SortMode(@StringRes val label: Int) { NAME(R.string.sort_name), ARTIST(R.string.sort_artist), RECENT(R.string.sort_recent), DURATION(R.string.sort_duration) }
 
@@ -490,6 +509,28 @@ private fun PlaylistCard(title: String, count: Int, tracks: List<Track>, special
     }
 }
 
+private class PlaylistReorder {
+    var active by mutableStateOf(false)
+    var trackId by mutableStateOf<String?>(null)
+    var index by mutableStateOf(-1)
+    var translation by mutableStateOf(0f)
+    var order by mutableStateOf<List<String>?>(null)
+    var heightPx = 0f
+    var pointerY = 0f
+    var autoJob: Job? = null
+
+    fun reset() {
+        active = false
+        trackId = null
+        index = -1
+        translation = 0f
+        order = null
+        heightPx = 0f
+        pointerY = 0f
+        autoJob = null
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PlaylistDetail(
@@ -510,18 +551,117 @@ private fun PlaylistDetail(
         return
     }
     val tracksById = remember(lib.tracks) { lib.tracks.associateBy { it.id } }
-    val ordered = remember(tracksById, lib.favorites, playlist?.ids, favorite) {
+    val reorder = remember(detailId) { PlaylistReorder() }
+    val workingIds = if (!favorite && playlist != null) reorder.order ?: playlist.ids else null
+    val ordered = remember(tracksById, lib.favorites, workingIds, favorite) {
         if (favorite) lib.tracks.filter { it.id in lib.favorites }
-        else playlist!!.ids.mapNotNull(tracksById::get)
+        else workingIds!!.mapNotNull(tracksById::get)
     }
     val visible = remember(ordered, query) { ordered.filter { matchesQuery(it, query) } }
     val totalTime = remember(visible) { totalDuration(visible) }
     var editMembers by remember { mutableStateOf(false) }
     var renameOpen by remember { mutableStateOf(false) }
     var deleteOpen by remember { mutableStateOf(false) }
+    val reorderable = !favorite && query.isBlank() && playlist != null && playlist.ids.size > 1 && playlist.ids.all { it in tracksById }
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val view = LocalView.current
+    val density = LocalDensity.current
+    val currentPlaylist by rememberUpdatedState(playlist)
+
+    fun settleReorder() {
+        val h = reorder.heightPx
+        val ids = reorder.order
+        if (!reorder.active || h <= 0f || ids == null) return
+        val target = (reorder.index + (reorder.translation / h).roundToInt()).coerceIn(0, ids.size - 1)
+        if (target != reorder.index) {
+            reorder.order = reorderMoved(ids, reorder.index, target)
+            reorder.translation -= (target - reorder.index) * h
+            reorder.index = target
+        }
+    }
+
+    fun finishReorder() {
+        if (reorder.active) {
+            reorder.autoJob?.cancel()
+            reorder.order?.let { app.library.reorderPlaylist(detailId, it) }
+        }
+        reorder.reset()
+    }
 
     LazyColumn(
-        Modifier.fillMaxSize(),
+        state = listState,
+        modifier = Modifier
+            .fillMaxSize()
+            .then(
+                if (!reorderable) Modifier else Modifier.pointerInput(detailId) {
+                    val edge = with(density) { 64.dp.toPx() }
+                    val speed = with(density) { 13.dp.toPx() }
+                    awaitEachGesture {
+                        val down = awaitFirstDown(pass = PointerEventPass.Initial)
+                        val ids = currentPlaylist?.ids.orEmpty()
+                        val hit = listState.layoutInfo.visibleItemsInfo.firstOrNull { item ->
+                            val key = item.key as? String
+                            key != null && key in ids && down.position.y >= item.offset && down.position.y < item.offset + item.size
+                        } ?: return@awaitEachGesture
+                        val outcome = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis + 150) {
+                            var aborted = false
+                            while (!aborted) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                val change = event.changes.firstOrNull { it.id == down.id }
+                                if (change == null || !change.pressed || (change.position - down.position).getDistance() > viewConfiguration.touchSlop) aborted = true
+                            }
+                            false
+                        }
+                        if (outcome != null) return@awaitEachGesture
+                        val key = hit.key as? String ?: return@awaitEachGesture
+                        val idx = ids.indexOf(key)
+                        if (idx < 0) return@awaitEachGesture
+                        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                        down.consume()
+                        reorder.active = true
+                        reorder.trackId = key
+                        reorder.index = idx
+                        reorder.translation = 0f
+                        reorder.heightPx = hit.size.toFloat()
+                        reorder.order = ids
+                        reorder.pointerY = down.position.y
+                        reorder.autoJob?.cancel()
+                        reorder.autoJob = scope.launch {
+                            while (true) {
+                                delay(16)
+                                if (!reorder.active) break
+                                val vh = listState.layoutInfo.viewportSize.height.toFloat()
+                                val y = reorder.pointerY
+                                val delta = when {
+                                    y < edge -> -speed * (1f - y / edge).coerceIn(0.25f, 1f)
+                                    y > vh - edge -> speed * (1f - (vh - y) / edge).coerceIn(0.25f, 1f)
+                                    else -> 0f
+                                }
+                                if (delta != 0f) {
+                                    var consumed = 0f
+                                    listState.scroll { consumed = scrollBy(delta) }
+                                    if (consumed != 0f) {
+                                        reorder.translation += consumed
+                                        settleReorder()
+                                    }
+                                }
+                            }
+                        }
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                            if (change == null || !change.pressed) break
+                            val dragAmount = change.positionChange().y
+                            change.consume()
+                            reorder.pointerY = change.position.y
+                            reorder.translation += dragAmount
+                            settleReorder()
+                        }
+                        finishReorder()
+                    }
+                }
+            ),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = bottomPadding.calculateBottomPadding() + 18.dp)
     ) {
         item {
@@ -557,9 +697,18 @@ private fun PlaylistDetail(
                     RoundIconButton(Icons.Rounded.Add, text(R.string.edit_contents), { editMembers = true })
                 }
             }
+            if (reorderable) {
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.DragHandle, null, tint = Muted.copy(alpha = 0.6f), modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(text(R.string.reorder_drag), color = Muted.copy(alpha = 0.75f), fontSize = 11.5.sp)
+                }
+            }
             Spacer(Modifier.height(12.dp))
         }
         itemsIndexed(visible, key = { _, track -> track.id }) { index, track ->
+            val dragging = reorder.active && reorder.trackId == track.id
             TrackRow(
                     track,
                     now.current?.id == track.id,
@@ -567,7 +716,11 @@ private fun PlaylistDetail(
                     {
                         app.player.play(visible, index)
                     },
-                    { onTrackMenu(track) }
+                    { onTrackMenu(track) },
+                    Modifier
+                        .zIndex(if (dragging) 1f else 0f)
+                        .graphicsLayer { translationY = if (dragging) reorder.translation else 0f }
+                        .then(if (dragging) Modifier else Modifier.animateItem())
                 )
         }
         if (visible.isEmpty()) {

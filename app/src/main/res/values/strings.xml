@@ -228,4 +228,13 @@
         <item quantity="one">%1$d minute</item>
         <item quantity="other">%1$d minutes</item>
     </plurals>
+    <string name="delete_track">Delete from device</string>
+    <string name="delete_track_title">Delete from device?</string>
+    <string name="delete_track_message">“%1$s” will be permanently deleted from this device. This cannot be undone.</string>
+    <string name="delete_track_references">The track will also leave the queue, favorites, and playlists.</string>
+    <string name="delete_track_confirm">Delete permanently</string>
+    <string name="delete_track_done">Track deleted from the device</string>
+    <string name="delete_track_failed_reason">Could not delete the file: %1$s</string>
+    <string name="delete_track_unsupported">Only indexed audio files can be deleted</string>
+    <string name="reorder_drag">Hold a track and drag to reorder</string>
 </resources>

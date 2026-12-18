@@ -15,6 +15,8 @@ Verify integrity against `SHA256SUMS.txt` before installing.
 - Offline playback of lossy, lossless, and Hi-Res files through libVLC: MP3, AAC, ALAC, Vorbis, Opus, FLAC, WAV, and more
 - File explorer: physical rename and move inside `Music/` with system write consent
 - Playlists and favorites as references — collections never copy or modify audio files
+- Deleting tracks from the device with system delete consent; queue, favorites, and playlist references are cleaned up automatically
+- Drag-and-drop track reordering inside playlists: hold a track and drag it to a new position
 - Artist editing with optional verified TagLib writes for MP3, FLAC, M4A, Ogg, and Opus
 - Queue, shuffle, repeat modes, sleep timer, background playback, media-session controls, position restore
 - High-refresh-rate animated interface with reduced-motion support

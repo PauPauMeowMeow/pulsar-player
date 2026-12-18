@@ -178,4 +178,30 @@ class DomainTest {
         assertNull(QueueRules.swipeTarget(0, 0, true))
         assertNull(QueueRules.swipeTarget(3, -1, false))
     }
+
+    @Test
+    fun `reorder moves an item across the playlist both ways`() {
+        val ids = listOf("a", "b", "c", "d")
+        assertEquals(listOf("b", "c", "a", "d"), reorderMoved(ids, 0, 2))
+        assertEquals(listOf("a", "d", "b", "c"), reorderMoved(ids, 3, 1))
+        assertEquals(listOf("d", "a", "b", "c"), reorderMoved(ids, 3, 0))
+    }
+
+    @Test
+    fun `reorder rejects invalid or unchanged positions`() {
+        val ids = listOf("a", "b", "c")
+        assertEquals(ids, reorderMoved(ids, 1, 1))
+        assertEquals(ids, reorderMoved(ids, -1, 2))
+        assertEquals(ids, reorderMoved(ids, 0, 3))
+        assertEquals(emptyList<String>(), reorderMoved(emptyList<String>(), 0, 0))
+    }
+
+    @Test
+    fun `reorder validation requires the same membership`() {
+        val ids = listOf("a", "b", "c")
+        assertTrue(reorderMatches(ids, listOf("c", "a", "b")))
+        assertFalse(reorderMatches(ids, listOf("a", "b")))
+        assertFalse(reorderMatches(ids, listOf("a", "b", "x")))
+        assertFalse(reorderMatches(ids, listOf("a", "b", "c", "c")))
+    }
 }

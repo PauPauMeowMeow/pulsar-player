@@ -43,7 +43,14 @@ Track actions include **Rename**, **Move**, **Edit artist**, and **Details**.
 - Move is restricted to `Music/` on the same storage volume. Existing folders can be selected, or a nested path can be entered; missing directories are represented through MediaStore.
 - Validation covers blank names, invalid characters or path segments, UTF-8 byte length, collisions, extension preservation, and unsupported manually selected documents.
 - Android may show a system write-consent prompt. If consent is denied, the file is not changed.
-- PULSAR does not delete music files.
+
+## Deleting tracks
+
+**Delete from device** in the track menu permanently removes the audio file after an explicit confirmation dialog and the system delete-consent prompt. Deletion is available for indexed storage files only; manually selected documents are read-only. When a track is deleted, its references are removed from the queue, favorites, every playlist, and artist overrides. If consent is denied, nothing changes.
+
+## Reordering playlist tracks
+
+Inside a user playlist, hold a track and drag it to a new position. The new order is saved automatically when the track is released. Reordering is available while the search filter is empty and reorders the playlist itself, not just the visible list; Favorites follows the library order instead.
 
 ## Artist editing
 

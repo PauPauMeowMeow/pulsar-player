@@ -31,6 +31,24 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
 
+      - name: Prepare signing key
+        env:
+          PULSAR_KEYSTORE_BASE64: ${{ secrets.PULSAR_KEYSTORE_BASE64 }}
+          PULSAR_KEYSTORE_PASSWORD: ${{ secrets.PULSAR_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$PULSAR_KEYSTORE_BASE64" ]; then
+            echo "$PULSAR_KEYSTORE_BASE64" | base64 -d > pulsar-release.jks
+            {
+              echo "storeFile=pulsar-release.jks"
+              echo "storePassword=$PULSAR_KEYSTORE_PASSWORD"
+              echo "keyAlias=androiddebugkey"
+              echo "keyPassword=$PULSAR_KEYSTORE_PASSWORD"
+            } > keystore.properties
+            echo "Distribution signing key configured"
+          else
+            echo "No signing secrets configured; optimized builds fall back to debug signing"
+          fi
+
       - name: Test, lint and assemble universal builds
         run: bash gradlew testDebugUnitTest lintDebug assembleDebug assembleOptimized --console=plain --no-daemon
 

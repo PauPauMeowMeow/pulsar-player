@@ -1,8 +1,18 @@
+import java.io.File
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+val signingPropsFile = rootProject.file("keystore.properties")
+val signingProps = Properties().apply {
+    if (signingPropsFile.exists()) signingPropsFile.inputStream().use { load(it) }
+}
+val hasDistSigning = signingPropsFile.exists() &&
+    signingProps.getProperty("storeFile")?.isNotBlank() == true
 
 android {
     namespace = "dev.pulsar.player"
@@ -12,8 +22,8 @@ android {
         applicationId = "dev.pulsar.player"
         minSdk = 29
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "1.3.1"
         if (providers.gradleProperty("pulsarArm64").orNull == "true") {
             ndk { abiFilters += "arm64-v8a" }
         }
@@ -23,6 +33,19 @@ android {
         compose = true
     }
 
+    signingConfigs {
+        if (hasDistSigning) {
+            create("dist") {
+                val storePath = signingProps.getProperty("storeFile")
+                val storeRef = if (File(storePath).isAbsolute) file(storePath) else rootProject.file(storePath)
+                storeFile = storeRef
+                storePassword = signingProps.getProperty("storePassword")
+                keyAlias = signingProps.getProperty("keyAlias")
+                keyPassword = signingProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         create("optimized") {
             initWith(getByName("release"))
@@ -30,7 +53,7 @@ android {
             isDebuggable = false
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasDistSigning) signingConfigs.getByName("dist") else signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

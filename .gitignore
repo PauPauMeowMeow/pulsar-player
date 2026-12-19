@@ -29,3 +29,8 @@ Thumbs.db
 # Internal working notes, not part of the public repository
 /AGENTS.md
 /docs/*.md
+
+# Signing key material — never commit
+keystore.properties
+*.jks
+*.keystore

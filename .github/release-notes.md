@@ -6,7 +6,7 @@ Offline Android music player for local collections. No Internet permission.
 - **Pulsar-universal-optimized.apk** — for other supported ABIs, including x86_64 emulators and devices
 - `Pulsar-*-debug.apk` — unminified builds for diagnosis only, not recommended for daily use
 
-Optimized builds are minified and resource-shrunk. All packages are signed with the local debug certificate: they are sideload artifacts, not store releases, and can update earlier locally signed 1.x installations directly.
+Optimized builds are minified and resource-shrunk. From 1.3.1 all packages are signed with the stable PULSAR distribution key: they are sideload artifacts, not store releases. Builds signed with this key update earlier locally signed 1.x installations directly; builds 1.2/1.3 downloaded from GitHub Actions artifacts or Releases were signed with a temporary CI key and must be uninstalled first.
 
 Verify integrity against `SHA256SUMS.txt` before installing.
 
